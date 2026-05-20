@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Wireframe — SIDO LSTM Dashboard</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; background: #e8e8e8; color: #222; }
+
+  /* ── NAV TABS ── */
+  .tab-bar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    background: #222; display: flex; gap: 2px; padding: 8px 12px; flex-wrap: wrap;
+  }
+  .tab-bar button {
+    background: #444; color: #ccc; border: none; padding: 6px 12px;
+    font-size: 11px; cursor: pointer; border-radius: 3px; transition: background .15s;
+  }
+  .tab-bar button.active { background: #fff; color: #222; font-weight: bold; }
+  .tab-bar .label { color: #888; font-size: 11px; padding: 6px 8px; }
+
+  /* ── SCREEN ── */
+  .screens { padding-top: 52px; }
+  .screen { display: none; }
+  .screen.active { display: flex; }
+
+  /* ── LAYOUT ── */
+  .sidebar {
+    width: 180px; min-height: calc(100vh - 52px); background: #d0d0d0;
+    border-right: 2px solid #999; padding: 12px 8px; flex-shrink: 0;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .sidebar .brand {
+    background: #bbb; border-radius: 6px; padding: 10px 8px; margin-bottom: 10px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .sidebar .brand .icon { width: 28px; height: 28px; background: #999; border-radius: 5px; }
+  .sidebar .brand .txt .t1 { font-size: 11px; font-weight: bold; }
+  .sidebar .brand .txt .t2 { font-size: 9px; color: #555; }
+  .nav-item {
+    background: transparent; border: none; text-align: left; padding: 8px 10px;
+    border-radius: 4px; font-size: 11px; cursor: pointer; display: flex;
+    align-items: center; gap: 8px; color: #444;
+  }
+  .nav-item.active { background: #bbb; font-weight: bold; color: #111; }
+  .nav-item .ni { width: 14px; height: 14px; background: #888; border-radius: 2px; flex-shrink: 0; }
+  .sidebar .footer { margin-top: auto; background: #bbb; border-radius: 5px; padding: 8px; font-size: 9px; color: #555; }
+
+  .content { flex: 1; padding: 20px; background: #f0f0f0; min-height: calc(100vh - 52px); overflow-y: auto; }
+
+  /* ── WF PRIMITIVES ── */
+  .wf-title { font-size: 16px; font-weight: bold; margin-bottom: 2px; }
+  .wf-sub { font-size: 11px; color: #666; margin-bottom: 16px; }
+  .wf-box {
+    background: #ddd; border: 1.5px solid #aaa; border-radius: 5px;
+    padding: 12px; margin-bottom: 12px;
+  }
+  .wf-box-title { font-size: 11px; font-weight: bold; margin-bottom: 8px; color: #444; }
+  .wf-placeholder {
+    background: #ccc; border: 1px dashed #999; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    color: #666; font-size: 10px; font-style: italic;
+  }
+  .wf-row { display: flex; gap: 12px; margin-bottom: 12px; }
+  .wf-col { flex: 1; }
+  .wf-label { font-size: 10px; color: #555; margin-bottom: 4px; }
+  .wf-input { background: #e8e8e8; border: 1px solid #aaa; border-radius: 3px; height: 28px; width: 100%; }
+  .wf-btn {
+    background: #888; color: #fff; border: none; border-radius: 4px;
+    padding: 7px 14px; font-size: 11px; cursor: default; display: inline-flex;
+    align-items: center; gap: 5px;
+  }
+  .wf-btn.outline { background: transparent; color: #555; border: 1.5px solid #aaa; }
+  .wf-btn.danger { background: #c44; }
+  .wf-badge { display: inline-block; background: #bbb; border-radius: 10px; padding: 2px 8px; font-size: 10px; }
+  .wf-divider { border: none; border-top: 1.5px dashed #bbb; margin: 12px 0; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .grid-4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .metric-card { background: #ddd; border: 1.5px solid #aaa; border-radius: 5px; padding: 12px; }
+  .metric-card .mc-label { font-size: 9px; color: #666; text-transform: uppercase; margin-bottom: 4px; }
+  .metric-card .mc-val { font-size: 18px; font-weight: bold; color: #333; }
+  .metric-card .mc-sub { font-size: 9px; color: #777; margin-top: 2px; }
+  .chart-area { background: #d4d4d4; border: 1.5px dashed #999; border-radius: 5px; display: flex; align-items: center; justify-content: center; color: #777; font-size: 11px; font-style: italic; }
+  .table-wf { width: 100%; border-collapse: collapse; font-size: 10px; }
+  .table-wf th { background: #ccc; padding: 6px 8px; text-align: left; border: 1px solid #aaa; font-size: 10px; }
+  .table-wf td { padding: 5px 8px; border: 1px solid #bbb; }
+  .table-wf tr:nth-child(even) td { background: #e4e4e4; }
+  .step-row { display: flex; gap: 8px; margin-bottom: 12px; align-items: flex-start; }
+  .step-circle { width: 28px; height: 28px; background: #999; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: bold; color: #fff; flex-shrink: 0; }
+  .step-circle.done { background: #555; }
+  .step-circle.active { background: #333; }
+  .step-content { flex: 1; }
+  .step-title { font-size: 11px; font-weight: bold; }
+  .step-desc { font-size: 10px; color: #666; }
+  .disclaimer { background: #e8e0b0; border: 1.5px solid #c8a820; border-radius: 5px; padding: 12px; margin-bottom: 12px; }
+  .disclaimer-title { font-size: 11px; font-weight: bold; color: #7a6000; margin-bottom: 4px; }
+  .disclaimer-text { font-size: 10px; color: #5a4800; line-height: 1.5; }
+  .gate-card { background: #d8d8d8; border: 1.5px solid #aaa; border-radius: 5px; padding: 10px; }
+  .gate-card .gc-title { font-size: 11px; font-weight: bold; margin-bottom: 4px; }
+  .gate-card .gc-formula { background: #c8c8c8; border-radius: 3px; padding: 4px 8px; font-size: 10px; font-family: monospace; margin-bottom: 4px; }
+  .gate-card .gc-desc { font-size: 10px; color: #555; }
+  .filter-row { display: flex; gap: 6px; margin-bottom: 12px; align-items: center; }
+  .filter-btn { background: #ccc; border: 1px solid #aaa; border-radius: 3px; padding: 4px 10px; font-size: 10px; cursor: default; }
+  .filter-btn.active { background: #888; color: #fff; }
+  .anno { position: absolute; background: #222; color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 3px; white-space: nowrap; z-index: 10; }
+  .wf-icon { width: 14px; height: 14px; background: #888; border-radius: 2px; display: inline-block; vertical-align: middle; margin-right: 4px; }
+  .hero-banner { background: #d0d0d0; border: 1.5px solid #aaa; border-radius: 8px; padding: 24px 20px; margin-bottom: 16px; position: relative; }
+  .hero-overlay { position: absolute; inset: 0; background: linear-gradient(135deg, rgba(180,180,180,.3) 0%, transparent 60%); border-radius: 8px; pointer-events: none; }
+  .spec-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 16px; }
+  .spec-item { background: #ddd; border: 1px solid #bbb; border-radius: 4px; padding: 8px 4px; text-align: center; }
+  .spec-item .si-label { font-size: 9px; color: #666; }
+  .spec-item .si-val { font-size: 10px; font-weight: bold; }
+  .sidebar-anno { font-size: 9px; color: #888; text-align: center; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<!-- TAB BAR -->
+<div class="tab-bar">
+  <span class="label">WIREFRAME:</span>
+  <button class="active" onclick="show('home',this)">1. Beranda</button>
+  <button onclick="show('stock',this)">2. Data Saham</button>
+  <button onclick="show('pipeline',this)">3. Alur Model</button>
+  <button onclick="show('results',this)">4. Hasil Prediksi</button>
+  <button onclick="show('forecast',this)">5. Prediksi 2026</button>
+  <button onclick="show('theory',this)">6. Teori LSTM</button>
+  <button onclick="show('about',this)">7. Tentang</button>
+</div>
+
+<div class="screens">
+
+<!-- ══════════════════════════════════════════════════════════
+     1. BERANDA
+════════════════════════════════════════════════════════════ -->
+<div class="screen active" id="screen-home">
+  <div class="sidebar">
+    <div class="brand"><div class="icon"></div><div class="txt"><div class="t1">SIDO LSTM</div><div class="t2">SRI-KEHATI Prediction</div></div></div>
+    <button class="nav-item active"><div class="ni"></div> Beranda</button>
+    <button class="nav-item"><div class="ni"></div> Data Saham</button>
+    <button class="nav-item"><div class="ni"></div> Alur Model</button>
+    <button class="nav-item"><div class="ni"></div> Hasil Prediksi</button>
+    <button class="nav-item"><div class="ni"></div> Prediksi 2026</button>
+    <button class="nav-item"><div class="ni"></div> Teori LSTM</button>
+    <button class="nav-item"><div class="ni"></div> Tentang</button>
+    <div class="footer">SIDO.JK · Indeks SRI-KEHATI<br>© 2026 Suci Aini Aritonang</div>
+  </div>
+  <div class="content">
+    <div class="wf-title">Beranda</div>
+    <div class="wf-sub">Halaman utama dashboard</div>
+
+    <!-- Hero -->
+    <div class="hero-banner">
+      <div class="hero-overlay"></div>
+      <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;">
+        <div class="wf-badge">Skripsi · Sistem Informasi</div>
+        <div class="wf-badge">UMSU 2026</div>
+        <div class="wf-badge" style="background:#c8d8c0;">SRI-KEHATI · ESG</div>
+      </div>
+      <div style="font-size:15px;font-weight:bold;margin-bottom:6px;">Prediksi Harga Saham <span style="text-decoration:underline;text-decoration-style:dotted;">PT Sido Muncul (SIDO)</span><br>Menggunakan Long Short-Term Memory</div>
+      <div class="wf-placeholder" style="height:32px;margin-bottom:10px;font-size:10px;">Deskripsi singkat penelitian (2-3 kalimat)</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <div class="wf-btn">▶ Mulai Pipeline →</div>
+        <div class="wf-btn outline">📅 Prediksi 2026</div>
+      </div>
+      <div style="font-size:10px;color:#9a8000;margin-top:8px;">⚠ Prediksi bersifat akademis. Bukan rekomendasi beli/jual saham.</div>
+    </div>
+
+    <!-- Spec grid -->
+    <div style="font-size:10px;font-weight:bold;color:#666;margin-bottom:6px;text-transform:uppercase;">Spesifikasi Penelitian</div>
+    <div class="spec-grid">
+      <div class="spec-item"><div class="si-label">Saham</div><div class="si-val">SIDO.JK</div></div>
+      <div class="spec-item"><div class="si-label">Indeks</div><div class="si-val">SRI-KEHATI</div></div>
+      <div class="spec-item"><div class="si-label">Periode Data</div><div class="si-val">2020–2025</div></div>
+      <div class="spec-item"><div class="si-label">Algoritma</div><div class="si-val">LSTM</div></div>
+      <div class="spec-item"><div class="si-label">Split Data</div><div class="si-val">80% / 20%</div></div>
+      <div class="spec-item"><div class="si-label">Metrik</div><div class="si-val">RMSE &amp; MAPE</div></div>
+    </div>
+
+    <!-- Feature cards -->
+    <div style="font-size:10px;font-weight:bold;color:#666;margin-bottom:6px;text-transform:uppercase;">Fitur Dashboard</div>
+    <div class="grid-2">
+      <div class="wf-box" style="display:flex;gap:10px;align-items:flex-start;">
+        <div style="width:32px;height:32px;background:#bbb;border-radius:6px;flex-shrink:0;"></div>
+        <div><div style="font-size:11px;font-weight:bold;">Data Saham Real-Time</div><div style="font-size:10px;color:#666;margin-top:3px;">Ambil data SIDO.JK dari Yahoo Finance</div></div>
+      </div>
+      <div class="wf-box" style="display:flex;gap:10px;align-items:flex-start;">
+        <div style="width:32px;height:32px;background:#bbb;border-radius:6px;flex-shrink:0;"></div>
+        <div><div style="font-size:11px;font-weight:bold;">Alur Model LSTM Step-by-Step</div><div style="font-size:10px;color:#666;margin-top:3px;">Pipeline interaktif 6 langkah</div></div>
+      </div>
+      <div class="wf-box" style="display:flex;gap:10px;align-items:flex-start;">
+        <div style="width:32px;height:32px;background:#bbb;border-radius:6px;flex-shrink:0;"></div>
+        <div><div style="font-size:11px;font-weight:bold;">Hasil &amp; Evaluasi</div><div style="font-size:10px;color:#666;margin-top:3px;">RMSE, MAPE, grafik aktual vs prediksi</div></div>
+      </div>
+      <div class="wf-box" style="display:flex;gap:10px;align-items:flex-start;">
+        <div style="width:32px;height:32px;background:#bbb;border-radius:6px;flex-shrink:0;"></div>
+        <div><div style="font-size:11px;font-weight:bold;">Prediksi Harga 2026</div><div style="font-size:10px;color:#666;margin-top:3px;">Proyeksi 261 hari perdagangan + confidence band</div></div>
+      </div>
+    </div>
+
+    <!-- Alur -->
+    <div style="font-size:10px;font-weight:bold;color:#666;margin-bottom:8px;text-transform:uppercase;">Alur Penelitian</div>
+    <div style="display:flex;align-items:center;gap:0;flex-wrap:wrap;">
+      {['Pengumpulan Data','Preprocessing','Pembagian Data','Sequence','Pelatihan LSTM','Evaluasi','Dashboard'].map((s,i)=>
+        `<div style="display:flex;align-items:center;"><div style="text-align:center;"><div style="width:28px;height:28px;background:#999;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:bold;color:#fff;margin:0 auto;">${i+1}</div><div style="font-size:9px;color:#666;margin-top:3px;max-width:60px;">${s}</div></div>${i<6?'<div style="width:24px;height:1px;background:#aaa;margin-bottom:12px;"></div>':''}</div>`
+      ).join('')}
+    </div>
+    <div style="display:flex;align-items:center;gap:0;flex-wrap:wrap;margin-top:4px;">
+      <div style="display:flex;align-items:center;"><div style="text-align:center;"><div style="width:28px;height:28px;background:#999;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:bold;color:#fff;margin:0 auto;">1</div><div style="font-size:9px;color:#666;margin-top:3px;max-width:60px;">Pengumpulan</div></div><div style="width:20px;height:1px;background:#aaa;margin-bottom:12px;"></div></div>
+      <div style="display:flex;align-items:center;"><div style="text-align:center;"><div style="width:28px;height:28px;background:#999;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:bold;color:#fff;margin:0 auto;">2</div><div style="font-size:9px;color:#666;margin-top:3px;max-width:60px;">Preprocessing</div></div><div style="width:20px;height:1px;background:#aaa;margin-bottom:12px;"></div></div>
+      <div style="display:flex;align-items:center;"><div style="text-align:center;"><div style="width:28px;height:28px;background:#999;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:bold;color:#fff;margin:0 auto;">3</div><div style="font-size:9px;color:#666;margin-top:3px;max-width:60px;">Pembagian</div></div><div style="width:20px;height:1px;background:#aaa;margin-bottom:12px;"></div></div>
+      <div style="display:flex;align-items:center;"><div style="text-align:center;"><div style="width:28px;height:28px;background:#999;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:bold;color:#fff;margin:0 auto;">4</div><div style="font-size:9px;color:#666;margin-top:3px;max-width:60px;">Sequence</div></div><div style="width:20px;height:1px;background:#aaa;margin-bottom:12px;"></div></div>
+      <div style="display:flex;align-items:center;"><div style="text-align:center;"><div style="width:28px;height:28px;background:#999;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:bold;color:#fff;margin:0 auto;">5</div><div style="font-size:9px;color:#666;margin-top:3px;max-width:60px;">Pelatihan</div></div><div style="width:20px;height:1px;background:#aaa;margin-bottom:12px;"></div></div>
+      <div style="display:flex;align-items:center;"><div style="text-align:center;"><div style="width:28px;height:28px;background:#999;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:bold;color:#fff;margin:0 auto;">6</div><div style="font-size:9px;color:#666;margin-top:3px;max-width:60px;">Evaluasi</div></div><div style="width:20px;height:1px;background:#aaa;margin-bottom:12px;"></div></div>
+      <div style="text-align:center;"><div style="width:28px;height:28px;background:#999;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:bold;color:#fff;margin:0 auto;">7</div><div style="font-size:9px;color:#666;margin-top:3px;max-width:60px;">Dashboard</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     2. DATA SAHAM
+════════════════════════════════════════════════════════════ -->
+<div class="screen" id="screen-stock">
+  <div class="sidebar">
+    <div class="brand"><div class="icon"></div><div class="txt"><div class="t1">SIDO LSTM</div><div class="t2">SRI-KEHATI Prediction</div></div></div>
+    <button class="nav-item"><div class="ni"></div> Beranda</button>
+    <button class="nav-item active"><div class="ni"></div> Data Saham</button>
+    <button class="nav-item"><div class="ni"></div> Alur Model</button>
+    <button class="nav-item"><div class="ni"></div> Hasil Prediksi</button>
+    <button class="nav-item"><div class="ni"></div> Prediksi 2026</button>
+    <button class="nav-item"><div class="ni"></div> Teori LSTM</button>
+    <button class="nav-item"><div class="ni"></div> Tentang</button>
+    <div class="footer">SIDO.JK · Indeks SRI-KEHATI<br>© 2026 Suci Aini Aritonang</div>
+  </div>
+  <div class="content">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;">
+      <div><div class="wf-title">Data Saham SIDO.JK</div><div class="wf-sub">Data historis dari Yahoo Finance · periode 2020–2025</div></div>
+      <div style="display:flex;gap:6px;">
+        <div class="wf-btn outline">↻ Refresh</div>
+        <div class="wf-btn">⬇ Ambil Data SIDO.JK</div>
+      </div>
+    </div>
+
+    <!-- Stat cards -->
+    <div class="grid-4" style="margin-bottom:14px;">
+      <div class="metric-card"><div class="mc-label">Total Data</div><div class="mc-val">1.460</div><div class="mc-sub">hari perdagangan</div></div>
+      <div class="metric-card"><div class="mc-label">Harga Terakhir</div><div class="mc-val">Rp 510</div><div class="mc-sub">31 Des 2025</div></div>
+      <div class="metric-card"><div class="mc-label">Perubahan 5 Tahun</div><div class="mc-val">-9,5%</div><div class="mc-sub">dari Rp 740 (2020)</div></div>
+      <div class="metric-card"><div class="mc-label">Volatilitas (Std)</div><div class="mc-val">Rp 147</div><div class="mc-sub">standar deviasi</div></div>
+    </div>
+
+    <!-- Chart tabs -->
+    <div class="wf-box">
+      <div style="display:flex;gap:6px;margin-bottom:10px;">
+        <div class="filter-btn active">Close Price</div>
+        <div class="filter-btn">OHLCV</div>
+        <div class="filter-btn">Volume</div>
+        <div style="margin-left:auto;display:flex;gap:4px;">
+          <div class="filter-btn">1T</div><div class="filter-btn">3T</div><div class="filter-btn active">5T</div><div class="filter-btn">Max</div>
+        </div>
+      </div>
+      <div class="chart-area" style="height:200px;">[ Area Chart — Harga Penutupan SIDO.JK 2020–2025 ]</div>
+    </div>
+
+    <!-- Stats table + tabel data -->
+    <div class="grid-2">
+      <div class="wf-box">
+        <div class="wf-box-title">Statistik Deskriptif</div>
+        <table class="table-wf">
+          <tr><th>Statistik</th><th>Nilai</th></tr>
+          <tr><td>Minimum</td><td>Rp 300</td></tr>
+          <tr><td>Maksimum</td><td>Rp 930</td></tr>
+          <tr><td>Rata-rata</td><td>Rp 553</td></tr>
+          <tr><td>Median</td><td>Rp 530</td></tr>
+          <tr><td>Std Deviasi</td><td>Rp 147</td></tr>
+          <tr><td>Missing Value</td><td>0</td></tr>
+        </table>
+      </div>
+      <div class="wf-box">
+        <div class="wf-box-title">Tabel Data (paginasi)</div>
+        <table class="table-wf">
+          <tr><th>Tanggal</th><th>Open</th><th>High</th><th>Low</th><th>Close</th></tr>
+          <tr><td>2025-12-31</td><td>510</td><td>515</td><td>505</td><td>510</td></tr>
+          <tr><td>2025-12-30</td><td>512</td><td>516</td><td>508</td><td>512</td></tr>
+          <tr><td>2025-12-27</td><td>508</td><td>514</td><td>506</td><td>509</td></tr>
+          <tr><td>...</td><td>...</td><td>...</td><td>...</td><td>...</td></tr>
+        </table>
+        <div style="display:flex;justify-content:flex-end;gap:4px;margin-top:8px;">
+          <div class="filter-btn">‹ Prev</div>
+          <div class="filter-btn active">1</div>
+          <div class="filter-btn">2</div>
+          <div class="filter-btn">3</div>
+          <div class="filter-btn">Next ›</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     3. ALUR MODEL
+════════════════════════════════════════════════════════════ -->
+<div class="screen" id="screen-pipeline">
+  <div class="sidebar">
+    <div class="brand"><div class="icon"></div><div class="txt"><div class="t1">SIDO LSTM</div><div class="t2">SRI-KEHATI Prediction</div></div></div>
+    <button class="nav-item"><div class="ni"></div> Beranda</button>
+    <button class="nav-item"><div class="ni"></div> Data Saham</button>
+    <button class="nav-item active"><div class="ni"></div> Alur Model</button>
+    <button class="nav-item"><div class="ni"></div> Hasil Prediksi</button>
+    <button class="nav-item"><div class="ni"></div> Prediksi 2026</button>
+    <button class="nav-item"><div class="ni"></div> Teori LSTM</button>
+    <button class="nav-item"><div class="ni"></div> Tentang</button>
+    <div class="footer">SIDO.JK · Indeks SRI-KEHATI<br>© 2026 Suci Aini Aritonang</div>
+  </div>
+  <div class="content">
+    <div class="wf-title">Alur Model LSTM</div>
+    <div class="wf-sub">Ikuti setiap tahap dari pengumpulan data hingga evaluasi model secara step-by-step</div>
+
+    <div style="display:flex;gap:14px;">
+      <!-- Steps kiri -->
+      <div style="flex:1;">
+        <!-- Step 1 -->
+        <div class="wf-box">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+            <div class="step-circle done">1</div>
+            <div><div class="step-title">✓ Pengumpulan Data</div><div class="step-desc">Data SIDO.JK berhasil dimuat</div></div>
+            <div class="wf-badge" style="margin-left:auto;background:#b8c8b8;">Selesai</div>
+          </div>
+          <div class="chart-area" style="height:50px;font-size:10px;">[ Preview data: 1.460 hari · Rp 300 – 930 ]</div>
+        </div>
+
+        <!-- Step 2 -->
+        <div class="wf-box">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+            <div class="step-circle done">2</div>
+            <div><div class="step-title">✓ Pra-Pemrosesan</div><div class="step-desc">Normalisasi MinMaxScaler [0,1]</div></div>
+            <div class="wf-badge" style="margin-left:auto;background:#b8c8b8;">Selesai</div>
+          </div>
+          <div class="grid-3" style="margin:0;">
+            <div class="metric-card"><div class="mc-label">Missing Value</div><div class="mc-val" style="font-size:14px;">0</div></div>
+            <div class="metric-card"><div class="mc-label">Min Scaled</div><div class="mc-val" style="font-size:14px;">0.000</div></div>
+            <div class="metric-card"><div class="mc-label">Max Scaled</div><div class="mc-val" style="font-size:14px;">1.000</div></div>
+          </div>
+        </div>
+
+        <!-- Step 3 -->
+        <div class="wf-box">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+            <div class="step-circle done">3</div>
+            <div><div class="step-title">✓ Pembagian Data</div><div class="step-desc">80% Training · 20% Testing</div></div>
+            <div class="wf-badge" style="margin-left:auto;background:#b8c8b8;">Selesai</div>
+          </div>
+          <div class="chart-area" style="height:36px;font-size:10px;">[ Bar: 80% Training (1.120) | 20% Testing (280) ]</div>
+        </div>
+
+        <!-- Step 4 -->
+        <div class="wf-box">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+            <div class="step-circle done">4</div>
+            <div><div class="step-title">✓ Pembentukan Sequence</div><div class="step-desc">Sliding window time_step = 60</div></div>
+            <div class="wf-badge" style="margin-left:auto;background:#b8c8b8;">Selesai</div>
+          </div>
+          <div class="grid-2" style="margin:0;">
+            <div class="metric-card"><div class="mc-label">Total Sequence</div><div class="mc-val" style="font-size:14px;">1.400</div></div>
+            <div class="metric-card"><div class="mc-label">Time Step</div><div class="mc-val" style="font-size:14px;">60 hari</div></div>
+          </div>
+        </div>
+
+        <!-- Step 5 -->
+        <div class="wf-box" style="border:2px solid #999;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+            <div class="step-circle active">5</div>
+            <div><div class="step-title">Pelatihan Model LSTM</div><div class="step-desc">Konfigurasi hyperparameter &amp; mulai training</div></div>
+            <div class="wf-badge" style="margin-left:auto;background:#e8d8a0;">Aktif</div>
+          </div>
+          <!-- Live loss chart -->
+          <div class="chart-area" style="height:80px;font-size:10px;margin-bottom:8px;">[ Live Chart — Training Loss &amp; Val Loss per Epoch (SSE) ]</div>
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+            <div class="wf-placeholder" style="height:20px;flex:1;font-size:9px;">Progress bar: Epoch 38/50</div>
+            <div style="font-size:10px;color:#555;">Loss: 0.00098</div>
+          </div>
+          <div class="wf-btn">▶ Mulai Pelatihan</div>
+        </div>
+
+        <!-- Step 6 -->
+        <div class="wf-box" style="opacity:.6;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div class="step-circle">6</div>
+            <div><div class="step-title">Evaluasi Model</div><div class="step-desc">RMSE &amp; MAPE pada data testing</div></div>
+            <div class="wf-badge" style="margin-left:auto;">Menunggu</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Config kanan -->
+      <div style="width:200px;flex-shrink:0;">
+        <div class="wf-box" style="position:sticky;top:0;">
+          <div class="wf-box-title">⚙ Konfigurasi Hyperparameter</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div><div class="wf-label">LSTM Units</div><div class="wf-input"></div><div style="font-size:9px;color:#888;text-align:right;">50</div></div>
+            <div><div class="wf-label">Dense Units</div><div class="wf-input"></div><div style="font-size:9px;color:#888;text-align:right;">25</div></div>
+            <div><div class="wf-label">Epochs</div><div class="wf-input"></div><div style="font-size:9px;color:#888;text-align:right;">50</div></div>
+            <div><div class="wf-label">Batch Size</div><div class="wf-input"></div><div style="font-size:9px;color:#888;text-align:right;">32</div></div>
+            <div><div class="wf-label">Time Step</div><div class="wf-input"></div><div style="font-size:9px;color:#888;text-align:right;">60</div></div>
+            <div><div class="wf-label">Learning Rate</div><div class="wf-input"></div><div style="font-size:9px;color:#888;text-align:right;">0.001</div></div>
+            <div><div class="wf-label">Train Ratio</div><div class="wf-input"></div><div style="font-size:9px;color:#888;text-align:right;">0.8 (80%)</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     4. HASIL PREDIKSI
+════════════════════════════════════════════════════════════ -->
+<div class="screen" id="screen-results">
+  <div class="sidebar">
+    <div class="brand"><div class="icon"></div><div class="txt"><div class="t1">SIDO LSTM</div><div class="t2">SRI-KEHATI Prediction</div></div></div>
+    <button class="nav-item"><div class="ni"></div> Beranda</button>
+    <button class="nav-item"><div class="ni"></div> Data Saham</button>
+    <button class="nav-item"><div class="ni"></div> Alur Model</button>
+    <button class="nav-item active"><div class="ni"></div> Hasil Prediksi</button>
+    <button class="nav-item"><div class="ni"></div> Prediksi 2026</button>
+    <button class="nav-item"><div class="ni"></div> Teori LSTM</button>
+    <button class="nav-item"><div class="ni"></div> Tentang</button>
+    <div class="footer">SIDO.JK · Indeks SRI-KEHATI<br>© 2026 Suci Aini Aritonang</div>
+  </div>
+  <div class="content">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;">
+      <div><div class="wf-title">Hasil Prediksi LSTM</div><div class="wf-sub">Evaluasi model pada data pengujian 20% · SIDO.JK</div></div>
+      <div style="display:flex;gap:6px;">
+        <div class="wf-btn outline">📅 Prediksi 2026</div>
+        <div class="wf-btn outline">↻ Muat Ulang</div>
+        <div class="wf-btn danger">↩ Latih Ulang</div>
+      </div>
+    </div>
+
+    <!-- Metric cards -->
+    <div class="grid-4">
+      <div class="metric-card" style="border:2px solid #aaa;"><div class="mc-label">RMSE</div><div class="mc-val" style="color:#444;">12.9891</div><div class="mc-sub">Root Mean Square Error (IDR)</div></div>
+      <div class="metric-card" style="border:2px solid #888;background:#d8e8d8;"><div class="mc-label">MAPE</div><div class="mc-val" style="color:#2a5a2a;">1.91%</div><div class="mc-badge" style="font-size:9px;margin-top:4px;background:#b8d8b8;border-radius:8px;padding:2px 6px;display:inline-block;">Sangat Baik</div></div>
+      <div class="metric-card"><div class="mc-label">Data Training</div><div class="mc-val">1.120</div><div class="mc-sub">sequences · 80%</div></div>
+      <div class="metric-card"><div class="mc-label">Data Testing</div><div class="mc-val">280</div><div class="mc-sub">sequences · 20%</div></div>
+    </div>
+
+    <!-- Interpretasi MAPE -->
+    <div class="wf-box" style="background:#d8e8d8;border-color:#8ab88a;margin-top:0;">
+      <div style="display:flex;gap:8px;align-items:flex-start;">
+        <div style="width:14px;height:14px;background:#5a9a5a;border-radius:50%;flex-shrink:0;margin-top:1px;"></div>
+        <div><div style="font-size:11px;font-weight:bold;color:#2a5a2a;">Interpretasi MAPE: Sangat Baik (Highly Accurate)</div>
+        <div style="font-size:10px;color:#3a6a3a;">Berdasarkan Lewis (1982): MAPE &lt; 10% = Sangat Baik · &lt; 20% = Baik · &lt; 50% = Cukup</div></div>
+      </div>
+    </div>
+
+    <!-- Prediction Chart -->
+    <div class="wf-box">
+      <div class="wf-box-title">Perbandingan Harga Aktual vs Prediksi LSTM</div>
+      <div style="display:flex;gap:12px;margin-bottom:6px;font-size:10px;color:#666;">
+        <span>— Abu-abu: Data historis training</span>
+        <span>— Hijau: Harga aktual testing</span>
+        <span>- - Biru: Prediksi LSTM</span>
+      </div>
+      <div class="chart-area" style="height:180px;">[ Line Chart — Aktual vs Prediksi · Split di hari ke-1.180 ]</div>
+    </div>
+
+    <!-- Loss chart + Config -->
+    <div class="grid-2">
+      <div class="wf-box">
+        <div class="wf-box-title">Kurva Loss Pelatihan</div>
+        <div class="chart-area" style="height:120px;">[ Line Chart — Training Loss &amp; Validation Loss per Epoch ]</div>
+      </div>
+      <div class="wf-box">
+        <div class="wf-box-title">Konfigurasi Model</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <div style="background:#ccc;border-radius:4px;padding:6px;"><div style="font-size:9px;color:#666;">LSTM Units</div><div style="font-size:11px;font-weight:bold;">50</div></div>
+          <div style="background:#ccc;border-radius:4px;padding:6px;"><div style="font-size:9px;color:#666;">Dense Units</div><div style="font-size:11px;font-weight:bold;">25</div></div>
+          <div style="background:#ccc;border-radius:4px;padding:6px;"><div style="font-size:9px;color:#666;">Epochs</div><div style="font-size:11px;font-weight:bold;">50</div></div>
+          <div style="background:#ccc;border-radius:4px;padding:6px;"><div style="font-size:9px;color:#666;">Batch Size</div><div style="font-size:11px;font-weight:bold;">32</div></div>
+          <div style="background:#ccc;border-radius:4px;padding:6px;"><div style="font-size:9px;color:#666;">Time Step</div><div style="font-size:11px;font-weight:bold;">60</div></div>
+          <div style="background:#ccc;border-radius:4px;padding:6px;"><div style="font-size:9px;color:#666;">Learning Rate</div><div style="font-size:11px;font-weight:bold;">0.001</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Model summary -->
+    <div class="wf-box">
+      <div class="wf-box-title">Ringkasan Arsitektur Model</div>
+      <div class="wf-placeholder" style="height:80px;font-family:monospace;font-size:10px;">[ model.summary() output — Layer shapes &amp; parameter counts ]</div>
+    </div>
+
+    <!-- CTA -->
+    <div class="wf-box" style="background:#d8d8e8;border-color:#9898c8;display:flex;align-items:center;justify-content:space-between;gap:12px;">
+      <div><div style="font-size:11px;font-weight:bold;">📅 Model siap! Lihat proyeksi harga sepanjang tahun 2026</div><div style="font-size:10px;color:#555;margin-top:2px;">Prediksi rekursif 261 hari perdagangan dengan confidence band ±MAPE</div></div>
+      <div style="display:flex;gap:6px;flex-shrink:0;"><div class="wf-btn">📅 Lihat Prediksi 2026 →</div><div class="wf-btn danger">↩ Latih Ulang</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     5. PREDIKSI 2026
+════════════════════════════════════════════════════════════ -->
+<div class="screen" id="screen-forecast">
+  <div class="sidebar">
+    <div class="brand"><div class="icon"></div><div class="txt"><div class="t1">SIDO LSTM</div><div class="t2">SRI-KEHATI Prediction</div></div></div>
+    <button class="nav-item"><div class="ni"></div> Beranda</button>
+    <button class="nav-item"><div class="ni"></div> Data Saham</button>
+    <button class="nav-item"><div class="ni"></div> Alur Model</button>
+    <button class="nav-item"><div class="ni"></div> Hasil Prediksi</button>
+    <button class="nav-item active"><div class="ni"></div> Prediksi 2026</button>
+    <button class="nav-item"><div class="ni"></div> Teori LSTM</button>
+    <button class="nav-item"><div class="ni"></div> Tentang</button>
+    <div class="footer">SIDO.JK · Indeks SRI-KEHATI<br>© 2026 Suci Aini Aritonang</div>
+  </div>
+  <div class="content">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;">
+      <div><div class="wf-title">Prediksi Harga SIDO.JK — 2026</div><div class="wf-sub">261 hari perdagangan · seed dari 2025-12-31 · MAPE model 1.91%</div></div>
+      <div style="display:flex;gap:6px;">
+        <div class="wf-btn outline">↻ Prediksi Ulang</div>
+        <div class="wf-btn danger">↩ Latih Ulang</div>
+      </div>
+    </div>
+
+    <!-- Disclaimer -->
+    <div class="disclaimer">
+      <div class="disclaimer-title">⚠️ Disclaimer Penting</div>
+      <div class="disclaimer-text">Prediksi ini bersifat <strong>akademis semata</strong>. <strong>BUKAN rekomendasi membeli atau menjual saham.</strong> Harga saham dipengaruhi banyak faktor yang tidak dapat diprediksi sepenuhnya. Selalu konsultasikan dengan analis keuangan berlisensi sebelum mengambil keputusan investasi.</div>
+    </div>
+
+    <!-- Stat cards -->
+    <div class="grid-4">
+      <div class="metric-card"><div class="mc-label">Harga Prediksi Awal</div><div class="mc-val">Rp 520</div><div class="mc-sub">1 Jan 2026</div></div>
+      <div class="metric-card"><div class="mc-label">Harga Prediksi Akhir</div><div class="mc-val">Rp 471 ↘</div><div class="mc-sub">31 Des 2026</div></div>
+      <div class="metric-card"><div class="mc-label">Perubahan 2026</div><div class="mc-val">-9,52% ↘</div><div class="mc-sub">sepanjang tahun</div></div>
+      <div class="metric-card"><div class="mc-label">Rentang Prediksi</div><div class="mc-val">471 – 520</div><div class="mc-sub">Min – Max</div></div>
+    </div>
+
+    <!-- Filter -->
+    <div class="filter-row">
+      <span style="font-size:10px;color:#666;">Filter kuartal:</span>
+      <div class="filter-btn active">ALL</div>
+      <div class="filter-btn">Q1</div>
+      <div class="filter-btn">Q2</div>
+      <div class="filter-btn">Q3</div>
+      <div class="filter-btn">Q4</div>
+    </div>
+
+    <!-- Main chart -->
+    <div class="wf-box">
+      <div class="wf-box-title">📅 Proyeksi Harga Penutupan SIDO.JK — Seluruh 2026</div>
+      <div class="chart-area" style="height:200px;">[ Area Chart — Prediksi (biru) + Upper Band (hijau putus) + Lower Band (merah putus)<br>Marker Q2 / Q3 / Q4 · X-axis: Jan'26 → Des'26 · Y-axis: Rp ]</div>
+      <div style="display:flex;gap:16px;margin-top:8px;justify-content:center;font-size:10px;color:#666;">
+        <span>— Prediksi Harga</span>
+        <span>- - Upper Band (+1.9%)</span>
+        <span>- - Lower Band (-1.9%)</span>
+      </div>
+    </div>
+
+    <!-- Quarterly cards -->
+    <div class="grid-4">
+      <div class="metric-card"><div class="mc-label">Q1 2026</div><div class="mc-val">Rp 487</div><div class="mc-sub">Rata-rata prediksi</div></div>
+      <div class="metric-card"><div class="mc-label">Q2 2026</div><div class="mc-val">Rp 472</div><div class="mc-sub">Rata-rata prediksi</div></div>
+      <div class="metric-card"><div class="mc-label">Q3 2026</div><div class="mc-val">Rp 471</div><div class="mc-sub">Rata-rata prediksi</div></div>
+      <div class="metric-card"><div class="mc-label">Q4 2026</div><div class="mc-val">Rp 471</div><div class="mc-sub">Rata-rata prediksi</div></div>
+    </div>
+
+    <!-- Model info -->
+    <div class="wf-box">
+      <div class="wf-box-title">Informasi Model</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+        <div style="background:#ccc;border-radius:4px;padding:8px;"><div style="font-size:9px;color:#666;">RMSE Model</div><div style="font-size:12px;font-weight:bold;">12.9891</div></div>
+        <div style="background:#ccc;border-radius:4px;padding:8px;"><div style="font-size:9px;color:#666;">MAPE Model</div><div style="font-size:12px;font-weight:bold;">1.9064%</div></div>
+        <div style="background:#ccc;border-radius:4px;padding:8px;"><div style="font-size:9px;color:#666;">LSTM Units</div><div style="font-size:12px;font-weight:bold;">50</div></div>
+        <div style="background:#ccc;border-radius:4px;padding:8px;"><div style="font-size:9px;color:#666;">Dense Units</div><div style="font-size:12px;font-weight:bold;">25</div></div>
+        <div style="background:#ccc;border-radius:4px;padding:8px;"><div style="font-size:9px;color:#666;">Epochs</div><div style="font-size:12px;font-weight:bold;">50</div></div>
+        <div style="background:#ccc;border-radius:4px;padding:8px;"><div style="font-size:9px;color:#666;">Time Step</div><div style="font-size:12px;font-weight:bold;">60 hari</div></div>
+      </div>
+    </div>
+
+    <!-- Re-run CTA -->
+    <div class="wf-box" style="background:#d8d8e8;border-color:#9898c8;display:flex;align-items:center;justify-content:space-between;gap:12px;">
+      <div><div style="font-size:11px;font-weight:bold;">Ingin mencoba hyperparameter berbeda?</div><div style="font-size:10px;color:#555;margin-top:2px;">Reset semua hasil dan latih ulang model dari awal dengan konfigurasi baru.</div></div>
+      <div style="display:flex;gap:6px;flex-shrink:0;"><div class="wf-btn outline">↻ Prediksi Ulang Saja</div><div class="wf-btn">↩ Latih Ulang Model</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     6. TEORI LSTM
+════════════════════════════════════════════════════════════ -->
+<div class="screen" id="screen-theory">
+  <div class="sidebar">
+    <div class="brand"><div class="icon"></div><div class="txt"><div class="t1">SIDO LSTM</div><div class="t2">SRI-KEHATI Prediction</div></div></div>
+    <button class="nav-item"><div class="ni"></div> Beranda</button>
+    <button class="nav-item"><div class="ni"></div> Data Saham</button>
+    <button class="nav-item"><div class="ni"></div> Alur Model</button>
+    <button class="nav-item"><div class="ni"></div> Hasil Prediksi</button>
+    <button class="nav-item"><div class="ni"></div> Prediksi 2026</button>
+    <button class="nav-item active"><div class="ni"></div> Teori LSTM</button>
+    <button class="nav-item"><div class="ni"></div> Tentang</button>
+    <div class="footer">SIDO.JK · Indeks SRI-KEHATI<br>© 2026 Suci Aini Aritonang</div>
+  </div>
+  <div class="content">
+    <div class="wf-title">Teori Long Short-Term Memory</div>
+    <div class="wf-sub">Arsitektur LSTM · mekanisme gate · formula matematis</div>
+
+    <!-- LSTM Cell Diagram -->
+    <div class="wf-box">
+      <div class="wf-box-title">Diagram Sel LSTM</div>
+      <div class="chart-area" style="height:160px;">[ SVG Diagram — Sel LSTM dengan alur: h(t-1), x(t) → Forget Gate → Input Gate → Cell State → Output Gate → h(t) ]</div>
+    </div>
+
+    <!-- Gate cards -->
+    <div class="grid-2">
+      <div class="gate-card">
+        <div class="gc-title">🚪 Forget Gate</div>
+        <div class="gc-formula">f(t) = σ(W_f · [h(t-1), x(t)] + b_f)</div>
+        <div class="gc-desc">Menentukan informasi mana dari cell state sebelumnya yang dihapus. Nilai mendekati 0 = hapus, mendekati 1 = pertahankan.</div>
+      </div>
+      <div class="gate-card">
+        <div class="gc-title">📥 Input Gate</div>
+        <div class="gc-formula">i(t) = σ(W_i · [h(t-1), x(t)] + b_i)<br>C̃(t) = tanh(W_c · [h(t-1), x(t)] + b_c)</div>
+        <div class="gc-desc">Menentukan informasi baru yang akan ditambahkan ke cell state melalui fungsi sigmoid dan tanh.</div>
+      </div>
+      <div class="gate-card">
+        <div class="gc-title">🔄 Cell State Update</div>
+        <div class="gc-formula">C(t) = f(t) * C(t-1) + i(t) * C̃(t)</div>
+        <div class="gc-desc">Memperbarui cell state: informasi lama dikurangi (forget gate) lalu ditambah informasi baru (input gate).</div>
+      </div>
+      <div class="gate-card">
+        <div class="gc-title">📤 Output Gate</div>
+        <div class="gc-formula">o(t) = σ(W_o · [h(t-1), x(t)] + b_o)<br>h(t) = o(t) * tanh(C(t))</div>
+        <div class="gc-desc">Menghasilkan hidden state output berdasarkan cell state yang telah diperbarui dan output gate.</div>
+      </div>
+    </div>
+
+    <!-- Comparison RNN vs LSTM -->
+    <div class="wf-box">
+      <div class="wf-box-title">Perbandingan RNN vs LSTM</div>
+      <table class="table-wf">
+        <tr><th>Aspek</th><th>RNN Konvensional</th><th>LSTM</th></tr>
+        <tr><td>Vanishing Gradient</td><td>❌ Bermasalah</td><td>✓ Teratasi</td></tr>
+        <tr><td>Memori Jangka Panjang</td><td>❌ Terbatas</td><td>✓ Didukung Cell State</td></tr>
+        <tr><td>Mekanisme Gate</td><td>❌ Tidak ada</td><td>✓ Forget, Input, Output</td></tr>
+        <tr><td>Kompleksitas</td><td>Rendah</td><td>Lebih tinggi</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     7. TENTANG
+════════════════════════════════════════════════════════════ -->
+<div class="screen" id="screen-about">
+  <div class="sidebar">
+    <div class="brand"><div class="icon"></div><div class="txt"><div class="t1">SIDO LSTM</div><div class="t2">SRI-KEHATI Prediction</div></div></div>
+    <button class="nav-item"><div class="ni"></div> Beranda</button>
+    <button class="nav-item"><div class="ni"></div> Data Saham</button>
+    <button class="nav-item"><div class="ni"></div> Alur Model</button>
+    <button class="nav-item"><div class="ni"></div> Hasil Prediksi</button>
+    <button class="nav-item"><div class="ni"></div> Prediksi 2026</button>
+    <button class="nav-item"><div class="ni"></div> Teori LSTM</button>
+    <button class="nav-item active"><div class="ni"></div> Tentang</button>
+    <div class="footer">SIDO.JK · Indeks SRI-KEHATI<br>© 2026 Suci Aini Aritonang</div>
+  </div>
+  <div class="content">
+    <div class="wf-title">Tentang Penelitian</div>
+    <div class="wf-sub">Informasi lengkap tentang penelitian dan pengembang sistem</div>
+
+    <!-- Detail Penelitian -->
+    <div class="wf-box">
+      <div class="wf-box-title">Detail Penelitian</div>
+      <div style="margin-bottom:8px;"><div style="font-size:9px;color:#666;text-transform:uppercase;">Judul</div><div style="font-size:11px;font-weight:bold;margin-top:2px;">Prediksi Harga Saham PT Industri Jamu dan Farmasi Sido Muncul Tbk (SIDO) dalam Indeks SRI-KEHATI Menggunakan Long Short-Term Memory (LSTM) untuk Investasi Berkelanjutan</div></div>
+      <div class="grid-2" style="margin:0;">
+        <div><div style="font-size:9px;color:#666;">Peneliti</div><div style="font-size:11px;font-weight:bold;">Suci Aini Aritonang</div></div>
+        <div><div style="font-size:9px;color:#666;">NIM</div><div style="font-size:11px;font-weight:bold;">2209010220</div></div>
+        <div><div style="font-size:9px;color:#666;">Program Studi</div><div style="font-size:11px;font-weight:bold;">Sistem Informasi</div></div>
+        <div><div style="font-size:9px;color:#666;">Fakultas</div><div style="font-size:11px;font-weight:bold;">FIKTI — UMSU</div></div>
+        <div><div style="font-size:9px;color:#666;">Tahun</div><div style="font-size:11px;font-weight:bold;">2026</div></div>
+      </div>
+    </div>
+
+    <!-- Badge cards -->
+    <div class="grid-3">
+      <div class="wf-box" style="display:flex;gap:8px;align-items:flex-start;">
+        <div style="width:28px;height:28px;background:#bbb;border-radius:6px;flex-shrink:0;"></div>
+        <div><div style="font-size:9px;color:#666;">Objek Penelitian</div><div style="font-size:10px;font-weight:bold;">SIDO.JK · Indeks SRI-KEHATI</div></div>
+      </div>
+      <div class="wf-box" style="display:flex;gap:8px;align-items:flex-start;">
+        <div style="width:28px;height:28px;background:#bbb;border-radius:6px;flex-shrink:0;"></div>
+        <div><div style="font-size:9px;color:#666;">Prinsip</div><div style="font-size:10px;font-weight:bold;">ESG · Sustainable &amp; Responsible Investment</div></div>
+      </div>
+      <div class="wf-box" style="display:flex;gap:8px;align-items:flex-start;">
+        <div style="width:28px;height:28px;background:#bbb;border-radius:6px;flex-shrink:0;"></div>
+        <div><div style="font-size:9px;color:#666;">Metode</div><div style="font-size:10px;font-weight:bold;">LSTM · Deep Learning · Time Series</div></div>
+      </div>
+    </div>
+
+    <!-- Metodologi -->
+    <div class="wf-box">
+      <div class="wf-box-title">Metodologi Penelitian</div>
+      <div class="grid-2" style="margin:0;">
+        <div style="background:#ccc;border-radius:4px;padding:10px;">
+          <div style="font-size:11px;font-weight:bold;margin-bottom:6px;">📥 Data</div>
+          <div style="font-size:10px;color:#555;line-height:1.6;">• Sumber: Yahoo Finance (yfinance)<br>• Ticker: SIDO.JK<br>• Periode: 1 Jan 2020 – 31 Des 2025<br>• Fitur: Close Price<br>• Total: ±1.460 hari perdagangan</div>
+        </div>
+        <div style="background:#ccc;border-radius:4px;padding:10px;">
+          <div style="font-size:11px;font-weight:bold;margin-bottom:6px;">⚙️ Preprocessing</div>
+          <div style="font-size:10px;color:#555;line-height:1.6;">• Pembersihan missing value &amp; duplikasi<br>• Normalisasi MinMaxScaler [0, 1]<br>• Pembentukan sequence (sliding window)<br>• Split: 80% training / 20% testing</div>
+        </div>
+        <div style="background:#ccc;border-radius:4px;padding:10px;">
+          <div style="font-size:11px;font-weight:bold;margin-bottom:6px;">🧠 Model LSTM</div>
+          <div style="font-size:10px;color:#555;line-height:1.6;">• Layer 1: LSTM(units) + Dropout(0.2)<br>• Layer 2: LSTM(units/2) + Dropout(0.2)<br>• Layer 3: Dense(dense_units, relu)<br>• Output: Dense(1)<br>• Optimizer: Adam · Loss: MSE</div>
+        </div>
+        <div style="background:#ccc;border-radius:4px;padding:10px;">
+          <div style="font-size:11px;font-weight:bold;margin-bottom:6px;">📊 Evaluasi</div>
+          <div style="font-size:10px;color:#555;line-height:1.6;">• RMSE: Root Mean Square Error<br>• MAPE: Mean Absolute Percentage Error<br>• Visualisasi: Kurva aktual vs prediksi<br>• Dashboard: Read-only web interface</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tech stack -->
+    <div class="wf-box">
+      <div class="wf-box-title">Stack Teknologi</div>
+      <div class="grid-2" style="margin:0;">
+        <div><div style="font-size:10px;font-weight:bold;color:#666;margin-bottom:6px;">Backend (Machine Learning)</div>
+          <div style="display:flex;flex-wrap:wrap;gap:4px;">
+            {['Python 3.12','FastAPI','TensorFlow/Keras','scikit-learn','yfinance','NumPy','Pandas','Uvicorn'].map(t=>`<div class="wf-badge">${t}</div>`).join('')}
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:4px;">
+            <div class="wf-badge">Python 3.12</div><div class="wf-badge">FastAPI</div><div class="wf-badge">TensorFlow/Keras</div><div class="wf-badge">scikit-learn</div><div class="wf-badge">yfinance</div><div class="wf-badge">NumPy</div><div class="wf-badge">Pandas</div>
+          </div>
+        </div>
+        <div><div style="font-size:10px;font-weight:bold;color:#666;margin-bottom:6px;">Frontend (Dashboard)</div>
+          <div style="display:flex;flex-wrap:wrap;gap:4px;">
+            <div class="wf-badge">React 19</div><div class="wf-badge">TypeScript</div><div class="wf-badge">Vite 6</div><div class="wf-badge">Tailwind CSS</div><div class="wf-badge">Recharts</div><div class="wf-badge">Zustand</div><div class="wf-badge">React Router v7</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /screens -->
+
+<script>
+function show(id, btn) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab-bar button').forEach(b => b.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+</script>
+</body>
+</html>
