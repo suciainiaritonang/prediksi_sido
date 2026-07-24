@@ -1,5 +1,9 @@
 {
+  "scripts": {
+    "docs": "node scripts/generate_docs.js"
+  },
   "dependencies": {
-    "docx": "^9.6.1"
+    "docx": "^9.6.1",
+    "playwright": "^1.48.0"
   }
 }

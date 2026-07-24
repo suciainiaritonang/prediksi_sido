@@ -59,6 +59,22 @@ npm run dev
 - Frontend: http://localhost:5173
 - API Docs: http://localhost:8000/docs
 
+## Generate Dokumentasi Screenshot (untuk laporan/skripsi)
+
+Script otomatis untuk mengambil screenshot semua halaman web (dengan data & hasil prediksi asli) dan menyusunnya jadi satu file Word.
+
+**Setup sekali saja:**
+```bash
+npm install
+npx playwright install chromium
+```
+
+**Jalankan:**
+- Double-click `generate_docs.bat`, ATAU
+- `npm run docs`
+
+Script ini otomatis menyalakan backend & frontend (kalau belum jalan), mengambil data saham, melatih model, generate prediksi 2026, screenshot 7 halaman (full page, tidak terpotong), lalu menyimpan hasilnya sebagai `Dokumentasi_Web_SIDO_LSTM.docx` di folder utama project. Proses ini butuh koneksi internet aktif (untuk ambil data dari Yahoo Finance) dan bisa memakan waktu beberapa menit karena proses training model.
+
 ## Alur Penggunaan
 
 1. **Data Saham** → klik "Ambil Data SIDO.JK"
